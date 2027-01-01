@@ -1,0 +1,1486 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1A1A1A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Fretboard &amp; CAGED Trainer</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      --bg-app: #1A1A1A;
+      --bg-surface: #252525;
+      --bg-surface-hover: #323232;
+      --bg-fretboard: #3E2723;
+      --bg-fretboard-dark: #2C1B18;
+      --bg-open-col: #202020;
+      --border-subtle: #383838;
+      --text-primary: #F5F5F5;
+      --text-secondary: #A8A8A8;
+      --color-root: #E53935;
+      --color-third: #1E88E5;
+      --color-fifth: #FBC02D;
+      --color-quiz: #FFB300;
+      --color-success: #43A047;
+      --color-error: #E53935;
+      --color-wrong-dot: #757575;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       MAIN LAYOUT (Optimized for Landscape Mobile, Responsive in Portrait)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding: env(safe-area-inset-top, 6px) env(safe-area-inset-right, 10px) env(safe-area-inset-bottom, 6px) env(safe-area-inset-left, 10px);
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       TOP CONTROL BAR
+       ========================================================================== */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .mode-tabs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-bottom: 1px;
+    }
+    .mode-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0 11px;
+      height: 38px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:active {
+      transform: scale(0.97);
+    }
+    .tab-btn.active {
+      background: var(--color-root);
+      color: #FFFFFF;
+      border-color: var(--color-root);
+    }
+
+    .right-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      height: 38px;
+      min-width: 38px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+    .ctrl-btn.active-toggle {
+      border-color: #81C784;
+      color: #81C784;
+    }
+
+    /* ==========================================================================
+       STATUS / FEEDBACK STRIP
+       ========================================================================== */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 28px;
+      padding: 2px 4px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .status-title.feedback-prompt {
+      color: #FFD54F;
+    }
+    .status-title.feedback-good {
+      color: #81C784;
+    }
+    .status-title.feedback-bad {
+      color: #EF5350;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(251, 192, 45, 0.16);
+      color: #FFD54F;
+      border: 1px solid rgba(251, 192, 45, 0.35);
+    }
+
+    .legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .stat-streak {
+      color: #81C784;
+    }
+    .stat-acc {
+      color: #90CAF9;
+    }
+
+    /* ==========================================================================
+       INTERACTIVE 12-FRET GUITAR NECK
+       ========================================================================== */
+    .fretboard-wrapper {
+      flex: 1;
+      min-height: 155px;
+      display: flex;
+      flex-direction: column;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: #444 #1A1A1A;
+    }
+
+    .fretboard-scroll-inner {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-width: 620px; /* Ensures clean tap targets in portrait via horizontal scroll */
+      height: 100%;
+    }
+
+    .neck-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: linear-gradient(180deg, #472E29 0%, #3E2723 50%, #331F1C 100%);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4);
+      border: 1px solid #4E342E;
+    }
+
+    /* Background visual layer: open column, fret wires, nut, inlays, dim overlays */
+    .neck-bg-layer {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .fret-col-bg {
+      position: relative;
+      height: 100%;
+      border-right: 2.5px solid #BDBDBD;
+      box-shadow: inset -1px 0 2px rgba(0, 0, 0, 0.45);
+    }
+    .fret-col-bg.open-col {
+      background: var(--bg-open-col);
+      border-right: 7px solid #EFEBE9; /* Thick ivory nut */
+      box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.5);
+    }
+    .fret-col-bg:last-child {
+      border-right: none;
+    }
+    .fret-col-bg.dimmed::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.52);
+      z-index: 3;
+    }
+
+    /* Pearl Inlay Dots */
+    .inlay-dot {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.72), rgba(220, 220, 215, 0.32));
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+      z-index: 2;
+    }
+    .inlay-single { top: 50%; }
+    .inlay-top    { top: 28%; }
+    .inlay-bottom { top: 72%; }
+
+    /* Interactive Strings & Cells Layer */
+    .neck-grid-layer {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .string-row {
+      position: relative;
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+    }
+
+    /* Metallic Guitar String Line */
+    .string-wire {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, #EFEBE9 0%, #BCAAA4 60%, #8D6E63 100%);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.2s;
+    }
+    .string-row.dimmed-string .string-wire {
+      opacity: 0.24;
+    }
+
+    .fret-cell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .fret-cell:active {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Note Marker Dots */
+    .note-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      transition: transform 0.12s ease;
+    }
+    .note-dot.pop {
+      animation: dotPop 0.18s ease-out;
+    }
+    @keyframes dotPop {
+      0% { transform: scale(0.65); }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .dot-root   { background: var(--color-root); color: #FFFFFF; }
+    .dot-third  { background: var(--color-third); color: #FFFFFF; }
+    .dot-fifth  { background: var(--color-fifth); color: #1A1A1A; }
+    .dot-quiz   { background: var(--color-quiz); color: #1A1A1A; font-size: 14px; }
+    .dot-wrong  { background: var(--color-wrong-dot); color: #FFFFFF; }
+    .dot-reveal { background: var(--color-success); color: #FFFFFF; }
+
+    /* Fret Numbers Footer */
+    .fret-numbers {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      padding-top: 4px;
+      flex-shrink: 0;
+    }
+    .fret-num {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .fret-num.inlay-num {
+      color: #E0E0E0;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       BOTTOM INTERACTION BAR
+       ========================================================================== */
+    .bottom-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .note-btn {
+      flex: 1;
+      height: 42px;
+      min-width: 24px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .note-btn:active {
+      transform: scale(0.95);
+    }
+    .note-btn.selected {
+      background: var(--color-root);
+      border-color: var(--color-root);
+      color: #FFFFFF;
+    }
+    .note-btn.selected-blue {
+      background: var(--color-third);
+      border-color: var(--color-third);
+      color: #FFFFFF;
+    }
+    .note-btn.correct-flash {
+      background: var(--color-success);
+      border-color: var(--color-success);
+      color: #FFFFFF;
+    }
+    .note-btn.wrong-flash {
+      background: var(--color-error);
+      border-color: var(--color-error);
+      color: #FFFFFF;
+    }
+
+    .shape-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .shape-btn:active {
+      transform: scale(0.96);
+    }
+    .shape-btn.selected {
+      background: var(--color-third);
+      border-color: var(--color-third);
+      color: #FFFFFF;
+    }
+    .shape-btn.toggle-label-btn {
+      flex: 1.4;
+      background: #2E2E2E;
+      color: #FFD54F;
+      border-color: #555;
+    }
+
+    .find-hint-bar {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-subtle);
+    }
+
+    .row-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      width: 44px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       FILTERS MODAL
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #242424;
+      border: 1px solid #3E3E3E;
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 400px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .filter-section-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin: 0 0 8px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-chip {
+      flex: 1;
+      min-width: 44px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: #1C1C1C;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--color-root);
+      border-color: var(--color-root);
+      color: #FFFFFF;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .done-btn {
+      background: var(--color-third);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0 22px;
+      height: 40px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Compact Landscape Phone Adjustments */
+    @media (max-height: 440px) {
+      .app-shell { gap: 4px; padding-top: 4px; padding-bottom: 4px; }
+      .tab-btn, .ctrl-btn { height: 34px; font-size: 12px; }
+      .status-bar { min-height: 22px; padding: 0 2px; }
+      .note-btn { height: 38px; font-size: 12px; }
+      .shape-btn { height: 34px; font-size: 12px; }
+      .note-dot { width: 24px; height: 24px; font-size: 10px; }
+      .find-hint-bar { height: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP CONTROL BAR -->
+    <header class="top-bar">
+      <nav class="mode-tabs" id="modeTabs" aria-label="App Modes">
+        <button class="tab-btn active" data-mode="NOTE_EXPLORER">Note Explorer</button>
+        <button class="tab-btn" data-mode="CAGED_EXPLORER">CAGED Explorer</button>
+        <button class="tab-btn" data-mode="QUIZ_NAME">Quiz: Name</button>
+        <button class="tab-btn" data-mode="QUIZ_FIND">Quiz: Find</button>
+        <button class="tab-btn" data-mode="QUIZ_CAGED">Quiz: CAGED</button>
+      </nav>
+
+      <div class="right-controls">
+        <button class="ctrl-btn" id="btnAccidental" title="Toggle Sharps or Flats">#</button>
+        <button class="ctrl-btn active-toggle" id="btnSound" title="Toggle Guitar Sound">🔊</button>
+        <button class="ctrl-btn" id="btnFilters" title="Quiz Filters">Filters (0–12)</button>
+      </div>
+    </header>
+
+    <!-- STATUS & STATS STRIP -->
+    <section class="status-bar" id="statusBar">
+      <div class="status-left" id="statusLeft"></div>
+      <div class="stats-group" id="statsGroup"></div>
+    </section>
+
+    <!-- 12-FRET INTERACTIVE GUITAR NECK -->
+    <main class="fretboard-wrapper">
+      <div class="fretboard-scroll-inner">
+        <div class="neck-container">
+          <div class="neck-bg-layer" id="neckBgLayer"></div>
+          <div class="neck-grid-layer" id="neckGridLayer"></div>
+        </div>
+        <div class="fret-numbers" id="fretNumbers"></div>
+      </div>
+    </main>
+
+    <!-- BOTTOM INTERACTION BAR -->
+    <footer class="bottom-bar" id="bottomBar"></footer>
+  </div>
+
+  <!-- FILTERS MODAL -->
+  <div class="modal-backdrop" id="filterModal" role="dialog" aria-modal="true" aria-labelledby="filterModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="filterModalTitle">Quiz Filters</h2>
+      </div>
+
+      <div>
+        <p class="filter-section-title">Fret Range (Name &amp; Find)</p>
+        <div class="chip-row" id="fretRangeChips">
+          <button class="filter-chip" data-range="LOW">0–5</button>
+          <button class="filter-chip" data-range="HIGH">5–12</button>
+          <button class="filter-chip active" data-range="ALL">0–12</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="filter-section-title">Active Strings (High e → Low E)</p>
+        <div class="chip-row" id="stringToggleChips"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="done-btn" id="btnCloseFilters">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       MUSIC THEORY & CAGED DATA
+       ========================================================================== */
+    const NOTES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const NOTES_FLAT  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+
+    // High e (0) down to Low E (5)
+    const STANDARD_TUNING = [4, 11, 7, 2, 9, 4];
+    // MIDI note numbers for open strings: E4, B3, G3, D3, A2, E2
+    const OPEN_STRING_MIDI = [64, 59, 55, 50, 45, 40];
+    const STRING_LABELS_SHORT = ["e", "B", "G", "D", "A", "E"];
+    const STRING_LABELS_LONG  = ["High e", "B", "G", "D", "A", "Low E"];
+    const STRING_THICKNESS_PX = [1.5, 2.0, 2.6, 3.3, 4.1, 5.0];
+    const INLAY_FRETS = new Set([3, 5, 7, 9, 12]);
+
+    const FRET_RANGES = {
+      LOW:  { label: "0–5",  min: 0, max: 5 },
+      HIGH: { label: "5–12", min: 5, max: 12 },
+      ALL:  { label: "0–12", min: 0, max: 12 }
+    };
+
+    // Exact CAGED shape templates: [stringIndex (0=High e..5=Low E), offset from barre fret, interval]
+    const CAGED_SHAPES = {
+      C: { baseRoot: 0, notes: [[0,0,"3"], [1,1,"R"], [2,0,"5"], [3,2,"3"], [4,3,"R"]] },
+      A: { baseRoot: 9, notes: [[0,0,"5"], [1,2,"3"], [2,2,"R"], [3,2,"5"], [4,0,"R"]] },
+      G: { baseRoot: 7, notes: [[0,3,"R"], [1,0,"3"], [2,0,"R"], [3,0,"5"], [4,2,"3"], [5,3,"R"]] },
+      E: { baseRoot: 4, notes: [[0,0,"R"], [1,0,"5"], [2,1,"3"], [3,2,"R"], [4,2,"5"], [5,0,"R"]] },
+      D: { baseRoot: 2, notes: [[0,2,"3"], [1,3,"R"], [2,2,"5"], [3,0,"R"]] }
+    };
+    const CAGED_ORDER = ["C", "A", "G", "E", "D"];
+
+    // Precompute all valid (keyIndex, shapeName) pairs that fit completely on frets 0..12
+    const VALID_CAGED_QUIZ_PAIRS = [];
+    for (let k = 0; k < 12; k++) {
+      for (const sName of CAGED_ORDER) {
+        const shape = CAGED_SHAPES[sName];
+        const shift = (k - shape.baseRoot + 12) % 12;
+        const maxOffset = Math.max(...shape.notes.map(n => n[1]));
+        if (shift + maxOffset <= 12) {
+          VALID_CAGED_QUIZ_PAIRS.push({ keyIndex: k, shapeName: sName });
+        }
+      }
+    }
+
+    function getNoteIndex(stringIdx, fret) {
+      return (STANDARD_TUNING[stringIdx] + fret) % 12;
+    }
+
+    function getNotesList() {
+      return state.useFlats ? NOTES_FLAT : NOTES_SHARP;
+    }
+
+    /* ==========================================================================
+       WEB AUDIO API GUITAR PLUCK SYNTHESIZER (Zero External Files)
+       ========================================================================== */
+    let audioCtx = null;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playGuitarNote(stringIdx, fret, delaySec = 0) {
+      if (!state.soundOn) return;
+      try {
+        ensureAudioCtx();
+        if (!audioCtx) return;
+
+        const midi = OPEN_STRING_MIDI[stringIdx] + fret;
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const now = audioCtx.currentTime + delaySec;
+
+        // Warm acoustic pluck: triangle fundamental + quiet sawtooth harmonic through lowpass
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(freq, now);
+
+        osc2.type = "sawtooth";
+        osc2.frequency.setValueAtTime(freq, now);
+
+        const osc2Gain = audioCtx.createGain();
+        osc2Gain.gain.setValueAtTime(0.22, now);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(Math.min(freq * 6, 4800), now);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.4, 320), now + 0.55);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.15);
+
+        osc1.connect(filter);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.2);
+        osc2.stop(now + 1.2);
+      } catch (err) {
+        // Ignore audio errors on restricted browsers
+      }
+    }
+
+    function playCagedStrum(keyIndex, shapeName) {
+      if (!state.soundOn) return;
+      const dots = getCagedDotsForShape(keyIndex, shapeName).dots;
+      // Strum from low string (5) to high string (0)
+      const sorted = [...dots].sort((a, b) => b.stringIdx - a.stringIdx);
+      sorted.forEach((d, i) => {
+        playGuitarNote(d.stringIdx, d.fret, i * 0.045);
+      });
+    }
+
+    /* ==========================================================================
+       APP STATE
+       ========================================================================== */
+    const state = {
+      mode: "NOTE_EXPLORER", // NOTE_EXPLORER | CAGED_EXPLORER | QUIZ_NAME | QUIZ_FIND | QUIZ_CAGED
+      useFlats: false,
+      soundOn: true,
+      fretRangeKey: "ALL",
+      enabledStrings: new Set([0, 1, 2, 3, 4, 5]),
+
+      // Note Explorer
+      selectedNoteIndex: 9, // Default: A
+
+      // CAGED Explorer
+      cagedKeyIndex: 9, // Default: A
+      cagedShape: "E",  // "C" | "A" | "G" | "E" | "D" | "ALL"
+      cagedDisplayMode: "NOTES", // "NOTES" | "INTERVALS"
+
+      // Quiz: Name & Find
+      quizTarget: { stringIdx: 2, fret: 2 },
+      wrongTap: null, // { stringIdx, fret }
+      wrongTapTimer: null,
+
+      // Quiz: CAGED
+      cagedQuizTarget: { keyIndex: 9, shapeName: "E" },
+      cagedGuessKey: null,
+      cagedGuessShape: null,
+      cagedRevealNotes: false,
+      cagedAdvanceTimer: null,
+
+      // Shared Quiz Stats (reset per quiz mode switch)
+      streak: 0,
+      attempts: 0,
+      correctCount: 0,
+      feedbackText: "",
+      feedbackType: "prompt" // "prompt" | "good" | "bad"
+    };
+
+    /* ==========================================================================
+       CAGED COMPUTATION HELPERS
+       ========================================================================== */
+    function getCagedDotsForShape(keyIndex, shapeName) {
+      const shape = CAGED_SHAPES[shapeName];
+      const shift = (keyIndex - shape.baseRoot + 12) % 12;
+      let extendsPast12 = false;
+      const dots = [];
+
+      for (const [stringIdx, offset, interval] of shape.notes) {
+        const fret = shift + offset;
+        if (fret > 12) {
+          extendsPast12 = true;
+        } else {
+          dots.push({ stringIdx, fret, interval });
+        }
+      }
+      return { dots, extendsPast12 };
+    }
+
+    function getCagedDotsForExplorer() {
+      if (state.cagedShape !== "ALL") {
+        return getCagedDotsForShape(state.cagedKeyIndex, state.cagedShape);
+      }
+      // Combine all 5 shapes, deduplicating by (stringIdx, fret)
+      const map = new Map();
+      const priority = { R: 3, "3": 2, "5": 1 };
+      for (const sName of CAGED_ORDER) {
+        const { dots } = getCagedDotsForShape(state.cagedKeyIndex, sName);
+        for (const d of dots) {
+          const key = `${d.stringIdx}-${d.fret}`;
+          if (!map.has(key) || priority[d.interval] > priority[map.get(key).interval]) {
+            map.set(key, d);
+          }
+        }
+      }
+      return { dots: Array.from(map.values()), extendsPast12: false };
+    }
+
+    /* ==========================================================================
+       QUIZ GENERATORS & LOGIC
+       ========================================================================== */
+    function resetQuizStats() {
+      state.streak = 0;
+      state.attempts = 0;
+      state.correctCount = 0;
+    }
+
+    function randomActiveFretPos() {
+      const strings = Array.from(state.enabledStrings);
+      const stringIdx = strings[Math.floor(Math.random() * strings.length)];
+      const range = FRET_RANGES[state.fretRangeKey];
+      const fret = range.min + Math.floor(Math.random() * (range.max - range.min + 1));
+      return { stringIdx, fret };
+    }
+
+    function startNextNameOrFindQuestion() {
+      clearTimeout(state.wrongTapTimer);
+      state.wrongTap = null;
+      state.quizTarget = randomActiveFretPos();
+      const notes = getNotesList();
+
+      if (state.mode === "QUIZ_NAME") {
+        state.feedbackText = "What note is highlighted?";
+        state.feedbackType = "prompt";
+      } else if (state.mode === "QUIZ_FIND") {
+        const targetNote = notes[getNoteIndex(state.quizTarget.stringIdx, state.quizTarget.fret)];
+        const strName = STRING_LABELS_LONG[state.quizTarget.stringIdx];
+        state.feedbackText = `Find ${targetNote} on the ${strName} string`;
+        state.feedbackType = "prompt";
+      }
+    }
+
+    function startNextCagedQuestion() {
+      clearTimeout(state.cagedAdvanceTimer);
+      state.cagedGuessKey = null;
+      state.cagedGuessShape = null;
+      state.cagedRevealNotes = false;
+
+      // Avoid repeating exact same question back-to-back
+      let nextPair;
+      do {
+        nextPair = VALID_CAGED_QUIZ_PAIRS[Math.floor(Math.random() * VALID_CAGED_QUIZ_PAIRS.length)];
+      } while (
+        VALID_CAGED_QUIZ_PAIRS.length > 1 &&
+        nextPair.keyIndex === state.cagedQuizTarget.keyIndex &&
+        nextPair.shapeName === state.cagedQuizTarget.shapeName
+      );
+
+      state.cagedQuizTarget = nextPair;
+      state.feedbackText = "Select the Key and CAGED Shape";
+      state.feedbackType = "prompt";
+    }
+
+    function checkCagedGuess() {
+      if (state.cagedGuessKey === null || state.cagedGuessShape === null) return;
+      if (state.cagedRevealNotes) return;
+
+      const { keyIndex, shapeName } = state.cagedQuizTarget;
+      const notes = getNotesList();
+      state.attempts++;
+
+      if (state.cagedGuessKey === keyIndex && state.cagedGuessShape === shapeName) {
+        state.correctCount++;
+        state.streak++;
+        state.cagedRevealNotes = true;
+        state.feedbackText = `Correct! ${notes[keyIndex]} Major (${shapeName}-shape)`;
+        state.feedbackType = "good";
+        playCagedStrum(keyIndex, shapeName);
+        renderAll();
+
+        state.cagedAdvanceTimer = setTimeout(() => {
+          startNextCagedQuestion();
+          renderAll();
+        }, 1250);
+      } else {
+        state.streak = 0;
+        const guessKeyName = notes[state.cagedGuessKey];
+        state.feedbackText = `Not ${guessKeyName} (${state.cagedGuessShape}-shape) — try again!`;
+        state.feedbackType = "bad";
+        // Clear wrong selection after a brief moment so user can re-pick cleanly
+        renderAll();
+        setTimeout(() => {
+          if (!state.cagedRevealNotes) {
+            state.cagedGuessKey = null;
+            state.cagedGuessShape = null;
+            renderBottomBar();
+          }
+        }, 450);
+      }
+    }
+
+    function handleFretTap(stringIdx, fret) {
+      if (state.mode === "NOTE_EXPLORER" || state.mode === "CAGED_EXPLORER") {
+        playGuitarNote(stringIdx, fret);
+        return;
+      }
+
+      if (state.mode === "QUIZ_FIND") {
+        const range = FRET_RANGES[state.fretRangeKey];
+        const targetNoteIdx = getNoteIndex(state.quizTarget.stringIdx, state.quizTarget.fret);
+        const tappedNoteIdx = getNoteIndex(stringIdx, fret);
+        const notes = getNotesList();
+
+        playGuitarNote(stringIdx, fret);
+        state.attempts++;
+
+        // Accept octaves on the target string within the active fret range
+        const isCorrectString = stringIdx === state.quizTarget.stringIdx;
+        const isInRange = fret >= range.min && fret <= range.max;
+        const isCorrectNote = tappedNoteIdx === targetNoteIdx;
+
+        if (isCorrectString && isInRange && isCorrectNote) {
+          state.correctCount++;
+          state.streak++;
+          state.wrongTap = null;
+          startNextNameOrFindQuestion();
+          state.feedbackText = `Correct! Next: ${state.feedbackText}`;
+          state.feedbackType = "good";
+        } else {
+          state.streak = 0;
+          state.wrongTap = { stringIdx, fret };
+          const targetNote = notes[targetNoteIdx];
+          const targetStr = STRING_LABELS_LONG[state.quizTarget.stringIdx];
+          state.feedbackText = `That's ${notes[tappedNoteIdx]} — find ${targetNote} on ${targetStr}`;
+          state.feedbackType = "bad";
+
+          clearTimeout(state.wrongTapTimer);
+          state.wrongTapTimer = setTimeout(() => {
+            state.wrongTap = null;
+            renderFretboard();
+          }, 1100);
+        }
+        renderAll();
+      }
+    }
+
+    /* ==========================================================================
+       DOM RENDERING
+       ========================================================================== */
+    const elNeckBg = document.getElementById("neckBgLayer");
+    const elNeckGrid = document.getElementById("neckGridLayer");
+    const elFretNums = document.getElementById("fretNumbers");
+    const elStatusLeft = document.getElementById("statusLeft");
+    const elStatsGroup = document.getElementById("statsGroup");
+    const elBottomBar = document.getElementById("bottomBar");
+    const elBtnAccidental = document.getElementById("btnAccidental");
+    const elBtnSound = document.getElementById("btnSound");
+    const elBtnFilters = document.getElementById("btnFilters");
+    const elFilterModal = document.getElementById("filterModal");
+
+    // Build static fret numbers once
+    function initFretNumbers() {
+      elFretNums.innerHTML = "";
+      for (let f = 0; f <= 12; f++) {
+        const div = document.createElement("div");
+        div.className = "fret-num" + (INLAY_FRETS.has(f) ? " inlay-num" : "");
+        div.textContent = f === 0 ? "Open" : String(f);
+        elFretNums.appendChild(div);
+      }
+    }
+
+    function renderTopControls() {
+      document.querySelectorAll("#modeTabs .tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === state.mode);
+      });
+      elBtnAccidental.textContent = state.useFlats ? "b" : "#";
+      elBtnSound.textContent = state.soundOn ? "🔊" : "🔇";
+      elBtnSound.classList.toggle("active-toggle", state.soundOn);
+      elBtnFilters.textContent = `Filters (${FRET_RANGES[state.fretRangeKey].label})`;
+    }
+
+    function renderStatusBar() {
+      const notes = getNotesList();
+      elStatusLeft.innerHTML = "";
+      elStatsGroup.innerHTML = "";
+
+      if (state.mode === "NOTE_EXPLORER") {
+        const title = document.createElement("span");
+        title.className = "status-title";
+        title.textContent = `Showing all: ${notes[state.selectedNoteIndex]}`;
+        elStatusLeft.appendChild(title);
+
+        const hint = document.createElement("span");
+        hint.className = "legend";
+        hint.textContent = "Tap any fret to hear its pitch";
+        elStatsGroup.appendChild(hint);
+        return;
+      }
+
+      if (state.mode === "CAGED_EXPLORER") {
+        const { extendsPast12 } = getCagedDotsForExplorer();
+        const title = document.createElement("span");
+        title.className = "status-title";
+        const shapeTxt = state.cagedShape === "ALL" ? "All 5 Shapes" : `${state.cagedShape}-Shape`;
+        title.textContent = `${notes[state.cagedKeyIndex]} Major — ${shapeTxt}`;
+        elStatusLeft.appendChild(title);
+
+        if (extendsPast12) {
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = "Extends past fret 12";
+          elStatusLeft.appendChild(badge);
+        }
+
+        elStatsGroup.innerHTML = `
+          <span class="legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--color-root)"></span>Root</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--color-third)"></span>3rd</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--color-fifth)"></span>5th</span>
+          </span>
+        `;
+        return;
+      }
+
+      // Quiz Modes (Name, Find, CAGED)
+      const title = document.createElement("span");
+      title.className = `status-title feedback-${state.feedbackType}`;
+      title.textContent = state.feedbackText;
+      elStatusLeft.appendChild(title);
+
+      const acc = state.attempts > 0 ? Math.round((state.correctCount / state.attempts) * 100) : 100;
+      elStatsGroup.innerHTML = `
+        <span class="stat-streak">Streak: ${state.streak}</span>
+        <span class="stat-acc">Acc: ${acc}%</span>
+      `;
+    }
+
+    function renderFretboard() {
+      const notes = getNotesList();
+      const range = FRET_RANGES[state.fretRangeKey];
+      const useFilters = state.mode === "QUIZ_NAME" || state.mode === "QUIZ_FIND";
+
+      // 1. Background Layer (frets, nut, inlays, dimmed out-of-range columns)
+      elNeckBg.innerHTML = "";
+      for (let f = 0; f <= 12; f++) {
+        const col = document.createElement("div");
+        col.className = "fret-col-bg" + (f === 0 ? " open-col" : "");
+        if (useFilters && (f < range.min || f > range.max)) {
+          col.classList.add("dimmed");
+        }
+        if (INLAY_FRETS.has(f)) {
+          if (f === 12) {
+            col.innerHTML = `<div class="inlay-dot inlay-top"></div><div class="inlay-dot inlay-bottom"></div>`;
+          } else {
+            col.innerHTML = `<div class="inlay-dot inlay-single"></div>`;
+          }
+        }
+        elNeckBg.appendChild(col);
+      }
+
+      // Pre-map CAGED dots if in a CAGED mode
+      const cagedMap = new Map();
+      if (state.mode === "CAGED_EXPLORER") {
+        const { dots } = getCagedDotsForExplorer();
+        dots.forEach(d => cagedMap.set(`${d.stringIdx}-${d.fret}`, d));
+      } else if (state.mode === "QUIZ_CAGED") {
+        const { dots } = getCagedDotsForShape(state.cagedQuizTarget.keyIndex, state.cagedQuizTarget.shapeName);
+        dots.forEach(d => cagedMap.set(`${d.stringIdx}-${d.fret}`, d));
+      }
+
+      // 2. Interactive Grid Layer (6 strings x 13 frets)
+      elNeckGrid.innerHTML = "";
+      for (let s = 0; s < 6; s++) {
+        const row = document.createElement("div");
+        row.className = "string-row";
+        if (useFilters && !state.enabledStrings.has(s)) {
+          row.classList.add("dimmed-string");
+        }
+
+        const wire = document.createElement("div");
+        wire.className = "string-wire";
+        wire.style.height = `${STRING_THICKNESS_PX[s]}px`;
+        row.appendChild(wire);
+
+        for (let f = 0; f <= 12; f++) {
+          const cell = document.createElement("div");
+          cell.className = "fret-cell";
+          cell.addEventListener("click", () => handleFretTap(s, f));
+
+          const noteIdx = getNoteIndex(s, f);
+          let dotClass = "";
+          let dotText = "";
+
+          if (state.mode === "NOTE_EXPLORER") {
+            if (noteIdx === state.selectedNoteIndex) {
+              dotClass = "dot-root";
+              dotText = notes[noteIdx];
+            }
+          } else if (state.mode === "CAGED_EXPLORER") {
+            const cDot = cagedMap.get(`${s}-${f}`);
+            if (cDot) {
+              dotClass = cDot.interval === "R" ? "dot-root" : cDot.interval === "3" ? "dot-third" : "dot-fifth";
+              dotText = state.cagedDisplayMode === "NOTES" ? notes[noteIdx] : cDot.interval;
+            }
+          } else if (state.mode === "QUIZ_NAME") {
+            if (state.quizTarget.stringIdx === s && state.quizTarget.fret === f) {
+              dotClass = "dot-quiz";
+              dotText = "?";
+            }
+          } else if (state.mode === "QUIZ_FIND") {
+            if (state.wrongTap && state.wrongTap.stringIdx === s && state.wrongTap.fret === f) {
+              dotClass = "dot-wrong";
+              dotText = notes[noteIdx];
+            }
+          } else if (state.mode === "QUIZ_CAGED") {
+            const cDot = cagedMap.get(`${s}-${f}`);
+            if (cDot) {
+              dotClass = cDot.interval === "R" ? "dot-root" : cDot.interval === "3" ? "dot-third" : "dot-fifth";
+              dotText = state.cagedRevealNotes ? notes[noteIdx] : cDot.interval;
+            }
+          }
+
+          if (dotClass) {
+            const dot = document.createElement("div");
+            dot.className = `note-dot ${dotClass} pop`;
+            dot.textContent = dotText;
+            cell.appendChild(dot);
+          }
+
+          row.appendChild(cell);
+        }
+
+        elNeckGrid.appendChild(row);
+      }
+    }
+
+    function renderBottomBar() {
+      const notes = getNotesList();
+      elBottomBar.innerHTML = "";
+
+      // MODE 1: NOTE EXPLORER
+      if (state.mode === "NOTE_EXPLORER") {
+        const row = document.createElement("div");
+        row.className = "btn-row";
+        notes.forEach((name, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "note-btn" + (state.selectedNoteIndex === idx ? " selected" : "");
+          btn.textContent = name;
+          btn.addEventListener("click", () => {
+            state.selectedNoteIndex = idx;
+            renderAll();
+          });
+          row.appendChild(btn);
+        });
+        elBottomBar.appendChild(row);
+        return;
+      }
+
+      // MODE 2: CAGED EXPLORER
+      if (state.mode === "CAGED_EXPLORER") {
+        // Row 1: Keys C..B
+        const keyRow = document.createElement("div");
+        keyRow.className = "btn-row";
+        const keyLbl = document.createElement("span");
+        keyLbl.className = "row-label";
+        keyLbl.textContent = "Key";
+        keyRow.appendChild(keyLbl);
+
+        notes.forEach((name, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "note-btn" + (state.cagedKeyIndex === idx ? " selected" : "");
+          btn.textContent = name;
+          btn.addEventListener("click", () => {
+            state.cagedKeyIndex = idx;
+            if (state.cagedShape !== "ALL") playCagedStrum(idx, state.cagedShape);
+            renderAll();
+          });
+          keyRow.appendChild(btn);
+        });
+        elBottomBar.appendChild(keyRow);
+
+        // Row 2: C, A, G, E, D, All + Notes/Intervals toggle
+        const shapeRow = document.createElement("div");
+        shapeRow.className = "btn-row";
+        const shapeLbl = document.createElement("span");
+        shapeLbl.className = "row-label";
+        shapeLbl.textContent = "Shape";
+        shapeRow.appendChild(shapeLbl);
+
+        [...CAGED_ORDER, "ALL"].forEach(sh => {
+          const btn = document.createElement("button");
+          btn.className = "shape-btn" + (state.cagedShape === sh ? " selected" : "");
+          btn.textContent = sh === "ALL" ? "All" : sh;
+          btn.addEventListener("click", () => {
+            state.cagedShape = sh;
+            if (sh !== "ALL") playCagedStrum(state.cagedKeyIndex, sh);
+            renderAll();
+          });
+          shapeRow.appendChild(btn);
+        });
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = "shape-btn toggle-label-btn";
+        toggleBtn.textContent = state.cagedDisplayMode === "NOTES" ? "Show: Notes" : "Show: R/3/5";
+        toggleBtn.addEventListener("click", () => {
+          state.cagedDisplayMode = state.cagedDisplayMode === "NOTES" ? "INTERVALS" : "NOTES";
+          renderAll();
+        });
+        shapeRow.appendChild(toggleBtn);
+        elBottomBar.appendChild(shapeRow);
+        return;
+      }
+
+      // MODE 3: QUIZ NAME
+      if (state.mode === "QUIZ_NAME") {
+        const row = document.createElement("div");
+        row.className = "btn-row";
+        notes.forEach((name, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "note-btn";
+          btn.textContent = name;
+          btn.addEventListener("click", () => {
+            const correctIdx = getNoteIndex(state.quizTarget.stringIdx, state.quizTarget.fret);
+            state.attempts++;
+            if (idx === correctIdx) {
+              state.correctCount++;
+              state.streak++;
+              playGuitarNote(state.quizTarget.stringIdx, state.quizTarget.fret);
+              const answeredName = notes[correctIdx];
+              startNextNameOrFindQuestion();
+              state.feedbackText = `Correct! (${answeredName})`;
+              state.feedbackType = "good";
+            } else {
+              state.streak = 0;
+              state.feedbackText = "Nope — try again!";
+              state.feedbackType = "bad";
+            }
+            renderAll();
+          });
+          row.appendChild(btn);
+        });
+        elBottomBar.appendChild(row);
+        return;
+      }
+
+      // MODE 4: QUIZ FIND
+      if (state.mode === "QUIZ_FIND") {
+        const hint = document.createElement("div");
+        hint.className = "find-hint-bar";
+        hint.textContent = "Tap directly on the guitar fretboard above";
+        elBottomBar.appendChild(hint);
+        return;
+      }
+
+      // MODE 5: QUIZ CAGED
+      if (state.mode === "QUIZ_CAGED") {
+        // Row 1: 12 Key buttons
+        const keyRow = document.createElement("div");
+        keyRow.className = "btn-row";
+        const keyLbl = document.createElement("span");
+        keyLbl.className = "row-label";
+        keyLbl.textContent = "Key";
+        keyRow.appendChild(keyLbl);
+
+        notes.forEach((name, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "note-btn" + (state.cagedGuessKey === idx ? " selected" : "");
+          btn.textContent = name;
+          btn.addEventListener("click", () => {
+            if (state.cagedRevealNotes) return;
+            state.cagedGuessKey = idx;
+            renderBottomBar();
+            checkCagedGuess();
+          });
+          keyRow.appendChild(btn);
+        });
+        elBottomBar.appendChild(keyRow);
+
+        // Row 2: 5 Shape buttons
+        const shapeRow = document.createElement("div");
+        shapeRow.className = "btn-row";
+        const shapeLbl = document.createElement("span");
+        shapeLbl.className = "row-label";
+        shapeLbl.textContent = "Shape";
+        shapeRow.appendChild(shapeLbl);
+
+        CAGED_ORDER.forEach(sh => {
+          const btn = document.createElement("button");
+          btn.className = "shape-btn" + (state.cagedGuessShape === sh ? " selected" : "");
+          btn.textContent = `${sh}-Shape`;
+          btn.addEventListener("click", () => {
+            if (state.cagedRevealNotes) return;
+            state.cagedGuessShape = sh;
+            renderBottomBar();
+            checkCagedGuess();
+          });
+          shapeRow.appendChild(btn);
+        });
+        elBottomBar.appendChild(shapeRow);
+      }
+    }
+
+    function renderFilterModal() {
+      document.querySelectorAll("#fretRangeChips .filter-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.range === state.fretRangeKey);
+      });
+
+      const container = document.getElementById("stringToggleChips");
+      container.innerHTML = "";
+      STRING_LABELS_SHORT.forEach((label, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "filter-chip" + (state.enabledStrings.has(idx) ? " active" : "");
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          if (state.enabledStrings.has(idx)) {
+            if (state.enabledStrings.size > 1) {
+              state.enabledStrings.delete(idx);
+            }
+          } else {
+            state.enabledStrings.add(idx);
+          }
+          renderFilterModal();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderAll() {
+      renderTopControls();
+      renderStatusBar();
+      renderFretboard();
+      renderBottomBar();
+    }
+
+    /* ==========================================================================
+       EVENT LISTENERS & INITIALIZATION
+       ========================================================================== */
+    document.querySelectorAll("#modeTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const newMode = btn.dataset.mode;
+        if (newMode === state.mode) return;
+        state.mode = newMode;
+        clearTimeout(state.wrongTapTimer);
+        clearTimeout(state.cagedAdvanceTimer);
+        state.wrongTap = null;
+
+        if (newMode === "QUIZ_NAME" || newMode === "QUIZ_FIND") {
+          resetQuizStats();
+          startNextNameOrFindQuestion();
+        } else if (newMode === "QUIZ_CAGED") {
+          resetQuizStats();
+          startNextCagedQuestion();
+        }
+        renderAll();
+      });
+    });
+
+    elBtnAccidental.addEventListener("click", () => {
+      state.useFlats = !state.useFlats;
+      // Refresh prompt text in Find mode if accidental changed
+      if (state.mode === "QUIZ_FIND") {
+        const notes = getNotesList();
+        const targetNote = notes[getNoteIndex(state.quizTarget.stringIdx, state.quizTarget.fret)];
+        const strName = STRING_LABELS_LONG[state.quizTarget.stringIdx];
+        state.feedbackText = `Find ${targetNote} on the ${strName} string`;
+      }
+      renderAll();
+    });
+
+    elBtnSound.addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      if (state.soundOn) ensureAudioCtx();
+      renderTopControls();
+    });
+
+    elBtnFilters.addEventListener("click", () => {
+      renderFilterModal();
+      elFilterModal.classList.add("open");
+    });
+
+    document.querySelectorAll("#fretRangeChips .filter-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.fretRangeKey = btn.dataset.range;
+        renderFilterModal();
+      });
+    });
+
+    document.getElementById("btnCloseFilters").addEventListener("click", () => {
+      elFilterModal.classList.remove("open");
+      if (state.mode === "QUIZ_NAME" || state.mode === "QUIZ_FIND") {
+        startNextNameOrFindQuestion();
+      }
+      renderAll();
+    });
+
+    elFilterModal.addEventListener("click", (e) => {
+      if (e.target === elFilterModal) {
+        elFilterModal.classList.remove("open");
+        if (state.mode === "QUIZ_NAME" || state.mode === "QUIZ_FIND") {
+          startNextNameOrFindQuestion();
+        }
+        renderAll();
+      }
+    });
+
+    // Boot App
+    initFretNumbers();
+    renderAll();
+  </script>
+</body>
+</html>
+```
